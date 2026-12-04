@@ -41,3 +41,4 @@ status: in progress
 ## Progress log
 (Each run appends one line: date, morning/afternoon, what was done.)
 - 2026-12-04 afternoon (step 1): Tracker moved in from rag-knowledge-assistant; Python package scaffold (src layout, pyproject with pytest, Ruff and strict mypy config), `__version__` plus a smoke test, short README describing the planned pipeline. ~60 lines, 1 commit. Next: GitHub Actions CI (ruff, mypy, pytest), then step 2: dataset loader and seeded train/val/test split.
+- 2026-12-04 afternoon (step 1, done): GitHub Actions CI workflow (Python 3.12, pip cache, ruff lint, ruff format check, strict mypy, pytest) with per-branch concurrency cancelling; CI badge in the README. ~45 lines, 1 commit. Next: step 2, dataset loader and seeded train/val/test split.

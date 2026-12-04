@@ -1,5 +1,7 @@
 # sentiment-mlops-pipeline
 
+[![CI](https://github.com/Ho-Chai-Kwok/sentiment-mlops-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Ho-Chai-Kwok/sentiment-mlops-pipeline/actions/workflows/ci.yml)
+
 An end-to-end MLOps pipeline around a review-sentiment classifier: versioned data, tracked
 experiments, a model registry, a served model and drift monitoring that flags when retraining
 is due.
@@ -19,5 +21,5 @@ is due.
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest
-ruff check . && mypy
+ruff check . && ruff format --check . && mypy
 ```
