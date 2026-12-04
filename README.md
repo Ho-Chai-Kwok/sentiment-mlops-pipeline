@@ -1,0 +1,23 @@
+# sentiment-mlops-pipeline
+
+An end-to-end MLOps pipeline around a review-sentiment classifier: versioned data, tracked
+experiments, a model registry, a served model and drift monitoring that flags when retraining
+is due.
+
+## Planned pipeline
+
+- Reproducible training: seeded train/val/test split, TF-IDF + logistic regression baseline,
+  then a small PyTorch model.
+- MLflow experiment tracking and a model registry with a promotion rule (a new model must beat
+  the current one on validation F1).
+- FastAPI serving with input validation, batch predictions and Prometheus metrics.
+- Drift monitoring (PSI / KS tests) with a report CLI.
+
+## Development
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+pytest
+ruff check . && mypy
+```

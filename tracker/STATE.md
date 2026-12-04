@@ -1,0 +1,43 @@
+# State
+
+Progress tracker for the portfolio projects. Moved here from Ho-Chai-Kwok/rag-knowledge-assistant (done 2026-12-03).
+
+current_project: sentiment-mlops-pipeline
+repo: Ho-Chai-Kwok/sentiment-mlops-pipeline
+start_date: 2026-12-04
+end_date: 2026-12-14
+status: in progress
+
+## User preferences (override the scheduled prompt where they differ)
+- Tiny pushes: exactly 1 small commit per run, about 30-60 minutes of human work: roughly 20-60 changed lines incl. tests, never more than ~80 (lockfiles/generated files excluded). One focused change: a function, a test, a small fix or a docs tweak.
+- Projects take as many runs as the plan needs at this pace; extend end_date rather than making commits bigger.
+- Do NOT add Co-Authored-By or any other AI attribution lines to commit messages.
+- No emojis in code, docs or commit messages.
+
+## Project
+**sentiment-mlops-pipeline** (classic ML + MLOps)
+   - Pitch: an end-to-end MLOps pipeline for a review-sentiment classifier: versioned data, tracked experiments, a model registry, a served model and drift monitoring that flags when retraining is due.
+   - Stack: Python 3.12, scikit-learn (TF-IDF + logistic regression baseline), PyTorch (small text CNN or DistilBERT head), MLflow tracking + registry, FastAPI serving, Prometheus metrics, Docker Compose, GitHub Actions (tests + scheduled retrain dry run).
+   - Shows: reproducible training, experiment tracking, model versioning and promotion, serving with input validation, monitoring and data drift (PSI / KS tests), CI for ML.
+   - Plan: (1) scaffold, CI; (2) dataset loader + train/val/test split with fixed seeds; (3) baseline pipeline + metrics; (4) MLflow logging of params/metrics/model; (5) model comparison script; (6) registry promotion rule (beats current on val F1); (7) FastAPI /predict loading the registered model; (8) request validation + batch endpoint; (9) Prometheus metrics; (10) drift statistics module; (11) drift report CLI; (12) PyTorch model + training loop; (13) compose with MLflow server; (14) scheduled workflow; (15-17) README, diagram, HOW_IT_WORKS.
+
+## Plan
+- (1) scaffold, CI
+- (2) dataset loader + train/val/test split with fixed seeds
+- (3) baseline pipeline + metrics
+- (4) MLflow logging of params/metrics/model
+- (5) model comparison script
+- (6) registry promotion rule (beats current on val F1)
+- (7) FastAPI /predict loading the registered model
+- (8) request validation + batch endpoint
+- (9) Prometheus metrics
+- (10) drift statistics module
+- (11) drift report CLI
+- (12) PyTorch model + training loop
+- (13) compose with MLflow server
+- (14) scheduled workflow
+- (15-17) README, diagram, HOW_IT_WORKS
+
+## Progress log
+(Each run appends one line: date, morning/afternoon, what was done.)
+- 2026-12-04 afternoon (step 1): Tracker moved in from rag-knowledge-assistant; Python package scaffold (src layout, pyproject with pytest, Ruff and strict mypy config), `__version__` plus a smoke test, short README describing the planned pipeline. ~60 lines, 1 commit. Next: GitHub Actions CI (ruff, mypy, pytest), then step 2: dataset loader and seeded train/val/test split.
