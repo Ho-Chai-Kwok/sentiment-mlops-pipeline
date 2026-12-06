@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Ho Chai Kwok" }]
-dependencies = []
+dependencies = ["scikit-learn>=1.5"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.2", "ruff>=0.6", "mypy>=1.10"]
@@ -35,3 +35,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "src"
 packages = ["sentiment_pipeline"]
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
