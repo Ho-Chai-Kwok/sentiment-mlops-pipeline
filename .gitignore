@@ -11,3 +11,6 @@ coverage.xml
 htmlcov/
 dist/
 build/
+mlruns/
+mlartifacts/
+mlflow.db
