@@ -22,4 +22,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 ruff check . && ruff format --check . && mypy
+
+# train the baseline on a CSV with text,label columns and log the run to MLflow
+sentiment-train data/reviews.csv --c 1.0 --seed 42
 ```
