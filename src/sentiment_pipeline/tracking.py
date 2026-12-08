@@ -11,6 +11,11 @@ from sentiment_pipeline.metrics import Metrics
 DEFAULT_TRACKING_URI = "sqlite:///mlflow.db"
 
 
+def resolve_tracking_uri(tracking_uri: str | None = None) -> str:
+    """Return the explicit URI, else $MLFLOW_TRACKING_URI, else the local SQLite default."""
+    return tracking_uri or os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_TRACKING_URI)
+
+
 def log_training_run(
     model: Pipeline,
     params: dict[str, object],
@@ -25,9 +30,7 @@ def log_training_run(
     to $MLFLOW_TRACKING_URI, then a local SQLite file, so no server is needed.
     Returns the run id.
     """
-    mlflow.set_tracking_uri(
-        tracking_uri or os.environ.get("MLFLOW_TRACKING_URI", DEFAULT_TRACKING_URI)
-    )
+    mlflow.set_tracking_uri(resolve_tracking_uri(tracking_uri))
     mlflow.set_experiment(experiment)
     with mlflow.start_run() as run:
         mlflow.log_params(params)
