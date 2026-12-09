@@ -15,6 +15,7 @@ dependencies = ["scikit-learn>=1.5", "mlflow>=3.0"]
 [project.scripts]
 sentiment-train = "sentiment_pipeline.train:main"
 sentiment-compare = "sentiment_pipeline.compare:main"
+sentiment-promote = "sentiment_pipeline.registry:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.2", "ruff>=0.6", "mypy>=1.10"]

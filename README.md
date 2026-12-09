@@ -28,4 +28,7 @@ sentiment-train data/reviews.csv --c 1.0 --seed 42
 
 # list logged runs, best validation F1 first
 sentiment-compare --top 5
+
+# register the best run and move the champion alias to it only if it beats the current one
+sentiment-promote
 ```
