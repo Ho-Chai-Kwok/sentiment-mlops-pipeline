@@ -31,4 +31,7 @@ sentiment-compare --top 5
 
 # register the best run and move the champion alias to it only if it beats the current one
 sentiment-promote
+
+# serve the champion model on http://127.0.0.1:8000 (POST /predict with {"text": "..."})
+sentiment-serve --port 8000
 ```

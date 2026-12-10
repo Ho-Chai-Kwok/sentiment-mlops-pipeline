@@ -1,9 +1,15 @@
 """FastAPI app that serves sentiment predictions from a fitted model."""
 
-from typing import Any, Protocol
+import argparse
+from typing import Any, Protocol, cast
 
+import mlflow.sklearn
+import uvicorn
 from fastapi import FastAPI
 from pydantic import BaseModel
+
+from sentiment_pipeline.registry import CHAMPION
+from sentiment_pipeline.tracking import resolve_tracking_uri
 
 
 class SentimentModel(Protocol):
@@ -32,3 +38,24 @@ def create_app(model: SentimentModel) -> FastAPI:
         return PredictResponse(label=label, positive_probability=round(probability, 4))
 
     return app
+
+
+def load_champion(
+    model_name: str = "sentiment-classifier", tracking_uri: str | None = None
+) -> SentimentModel:
+    """Load the registered model version that the champion alias points at."""
+    mlflow.set_tracking_uri(resolve_tracking_uri(tracking_uri))
+    return cast(SentimentModel, mlflow.sklearn.load_model(f"models:/{model_name}@{CHAMPION}"))
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Serve the champion model over HTTP.")
+    parser.add_argument("--model-name", default="sentiment-classifier")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args(argv)
+    uvicorn.run(create_app(load_champion(args.model_name)), host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()
