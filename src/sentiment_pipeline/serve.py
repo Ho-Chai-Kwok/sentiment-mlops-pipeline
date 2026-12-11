@@ -6,7 +6,7 @@ from typing import Annotated, Any, Protocol, cast
 import mlflow.sklearn
 import uvicorn
 from fastapi import FastAPI
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from sentiment_pipeline.registry import CHAMPION
 from sentiment_pipeline.tracking import resolve_tracking_uri
@@ -19,6 +19,7 @@ class SentimentModel(Protocol):
 
 
 MAX_TEXT_LENGTH = 5000
+MAX_BATCH_SIZE = 64
 
 # Trimmed review text that must not be blank and is capped so one request cannot be huge.
 ReviewText = Annotated[
@@ -35,15 +36,33 @@ class PredictResponse(BaseModel):
     positive_probability: float
 
 
+class BatchPredictRequest(BaseModel):
+    texts: list[ReviewText] = Field(min_length=1, max_length=MAX_BATCH_SIZE)
+
+
+class BatchPredictResponse(BaseModel):
+    predictions: list[PredictResponse]
+
+
+def to_response(probability: float) -> PredictResponse:
+    """Turn a positive-class probability into a label using a 0.5 threshold."""
+    label = "positive" if probability >= 0.5 else "negative"
+    return PredictResponse(label=label, positive_probability=round(probability, 4))
+
+
 def create_app(model: SentimentModel) -> FastAPI:
     """Build the app around an already loaded model, so tests can pass in their own."""
     app = FastAPI(title="sentiment-mlops-pipeline")
 
     @app.post("/predict")
     def predict(request: PredictRequest) -> PredictResponse:
-        probability = float(model.predict_proba([request.text])[0][1])
-        label = "positive" if probability >= 0.5 else "negative"
-        return PredictResponse(label=label, positive_probability=round(probability, 4))
+        return to_response(float(model.predict_proba([request.text])[0][1]))
+
+    @app.post("/predict/batch")
+    def predict_batch(request: BatchPredictRequest) -> BatchPredictResponse:
+        # One model call for the whole batch; results keep the order of the input texts.
+        probabilities = model.predict_proba(request.texts)[:, 1]
+        return BatchPredictResponse(predictions=[to_response(float(p)) for p in probabilities])
 
     return app
 

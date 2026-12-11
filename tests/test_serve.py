@@ -7,7 +7,7 @@ from sentiment_pipeline.baseline import train_baseline
 from sentiment_pipeline.data import Review
 from sentiment_pipeline.metrics import Metrics
 from sentiment_pipeline.registry import promote_best
-from sentiment_pipeline.serve import MAX_TEXT_LENGTH, create_app, load_champion
+from sentiment_pipeline.serve import MAX_BATCH_SIZE, MAX_TEXT_LENGTH, create_app, load_champion
 from sentiment_pipeline.tracking import log_training_run
 
 TRAIN = [Review("great film, loved it", 1), Review("boring and far too long", 0)] * 5
@@ -45,6 +45,23 @@ def test_predict_strips_surrounding_whitespace() -> None:
 
     assert response.status_code == 200
     assert response.json()["label"] == "positive"
+
+
+def test_predict_batch_keeps_input_order() -> None:
+    client = TestClient(create_app(train_baseline(TRAIN)))
+
+    response = client.post("/predict/batch", json={"texts": ["great film", "boring", " loved it "]})
+
+    assert response.status_code == 200
+    labels = [p["label"] for p in response.json()["predictions"]]
+    assert labels == ["positive", "negative", "positive"]
+
+
+@pytest.mark.parametrize("texts", [[], ["ok", "  "], ["ok"] * (MAX_BATCH_SIZE + 1)])
+def test_predict_batch_rejects_empty_blank_or_oversized_batches(texts: list[str]) -> None:
+    client = TestClient(create_app(train_baseline(TRAIN)))
+
+    assert client.post("/predict/batch", json={"texts": texts}).status_code == 422
 
 
 def test_load_champion_serves_the_promoted_model(
