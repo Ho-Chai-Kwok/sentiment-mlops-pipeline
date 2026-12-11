@@ -1,12 +1,12 @@
 """FastAPI app that serves sentiment predictions from a fitted model."""
 
 import argparse
-from typing import Any, Protocol, cast
+from typing import Annotated, Any, Protocol, cast
 
 import mlflow.sklearn
 import uvicorn
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from sentiment_pipeline.registry import CHAMPION
 from sentiment_pipeline.tracking import resolve_tracking_uri
@@ -18,8 +18,16 @@ class SentimentModel(Protocol):
     def predict_proba(self, texts: list[str]) -> Any: ...
 
 
+MAX_TEXT_LENGTH = 5000
+
+# Trimmed review text that must not be blank and is capped so one request cannot be huge.
+ReviewText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT_LENGTH)
+]
+
+
 class PredictRequest(BaseModel):
-    text: str
+    text: ReviewText
 
 
 class PredictResponse(BaseModel):
