@@ -5,7 +5,7 @@ Progress tracker for the portfolio projects. Moved here from Ho-Chai-Kwok/rag-kn
 current_project: sentiment-mlops-pipeline
 repo: Ho-Chai-Kwok/sentiment-mlops-pipeline
 start_date: 2026-12-04
-end_date: 2026-12-14
+end_date: 2026-12-19
 status: in progress
 
 ## User preferences (override the scheduled prompt where they differ)
@@ -56,3 +56,4 @@ status: in progress
 - 2026-12-10 afternoon (step 7, done): `load_champion` loads `models:/sentiment-classifier@champion` from the registry and a `sentiment-serve` CLI runs the app with uvicorn (`--model-name`, `--host`, `--port`); fixed promotion to register via `mlflow.register_model`, because MLflow 3 keeps logged models outside the run's artifacts and the raw `runs:/` source could not be loaded back from the registry; uvicorn dependency, console script, README usage line, 1 pytest case that promotes a run and serves a prediction from the loaded champion. ~60 lines incl. tests, 1 commit. Next: step 8, a batch `/predict/batch` endpoint and stricter request validation (non-empty text, length limit).
 - 2026-12-11 morning (step 8, part 1): Stricter request validation on `/predict` (a shared `ReviewText` type built with pydantic `StringConstraints`: surrounding whitespace stripped, blank text rejected, capped at `MAX_TEXT_LENGTH` = 5000 characters), 4 new pytest cases (empty, whitespace-only and too-long text return 422; padded text is trimmed and still classified). ~35 lines incl. tests, 1 commit. Next: a `POST /predict/batch` endpoint that scores a list of texts in one model call.
 - 2026-12-11 afternoon (step 8, done): `POST /predict/batch` endpoint (`BatchPredictRequest` takes 1 to `MAX_BATCH_SIZE` = 64 texts, each validated with the shared `ReviewText` type; the whole batch is scored in one `predict_proba` call and returned in input order), label threshold pulled into a `to_response` helper shared with `/predict`, README usage line, 4 new pytest cases (order kept; empty list, a blank text and an oversized batch return 422). ~50 lines incl. tests, 1 commit. Next: step 9, Prometheus metrics (request count and latency, prediction label counter) on a `/metrics` endpoint.
+- 2026-12-12 morning (step 9, part 1): Prometheus metrics (`ServingMetrics` keeps a `sentiment_predictions_total` counter labelled by predicted label in its own `CollectorRegistry`, so each app and test starts at zero; `/predict` and `/predict/batch` record every label they return; `GET /metrics` serves the text exposition format), prometheus-client dependency, README usage line, 1 pytest case. ~55 lines incl. tests, 1 commit. Next: request count and latency histogram per endpoint.

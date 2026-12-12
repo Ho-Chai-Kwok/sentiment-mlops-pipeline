@@ -5,9 +5,11 @@ from typing import Annotated, Any, Protocol, cast
 
 import mlflow.sklearn
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
+from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, Field, StringConstraints
 
+from sentiment_pipeline.monitoring import ServingMetrics
 from sentiment_pipeline.registry import CHAMPION
 from sentiment_pipeline.tracking import resolve_tracking_uri
 
@@ -53,16 +55,26 @@ def to_response(probability: float) -> PredictResponse:
 def create_app(model: SentimentModel) -> FastAPI:
     """Build the app around an already loaded model, so tests can pass in their own."""
     app = FastAPI(title="sentiment-mlops-pipeline")
+    metrics = ServingMetrics()
+
+    def respond(probability: float) -> PredictResponse:
+        response = to_response(probability)
+        metrics.record_prediction(response.label)
+        return response
 
     @app.post("/predict")
     def predict(request: PredictRequest) -> PredictResponse:
-        return to_response(float(model.predict_proba([request.text])[0][1]))
+        return respond(float(model.predict_proba([request.text])[0][1]))
 
     @app.post("/predict/batch")
     def predict_batch(request: BatchPredictRequest) -> BatchPredictResponse:
         # One model call for the whole batch; results keep the order of the input texts.
         probabilities = model.predict_proba(request.texts)[:, 1]
-        return BatchPredictResponse(predictions=[to_response(float(p)) for p in probabilities])
+        return BatchPredictResponse(predictions=[respond(float(p)) for p in probabilities])
+
+    @app.get("/metrics")
+    def prometheus_metrics() -> Response:
+        return Response(metrics.render(), media_type=CONTENT_TYPE_LATEST)
 
     return app
 

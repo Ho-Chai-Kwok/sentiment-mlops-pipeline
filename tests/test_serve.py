@@ -76,3 +76,14 @@ def test_load_champion_serves_the_promoted_model(
     client = TestClient(create_app(load_champion(tracking_uri=uri)))
 
     assert client.post("/predict", json={"text": "great film"}).json()["label"] == "positive"
+
+
+def test_metrics_counts_predictions_by_label() -> None:
+    client = TestClient(create_app(train_baseline(TRAIN)))
+    client.post("/predict", json={"text": "loved it, great film"})
+    client.post("/predict/batch", json={"texts": ["great film", "boring and far too long"]})
+
+    body = client.get("/metrics").text
+
+    assert 'sentiment_predictions_total{label="positive"} 2.0' in body
+    assert 'sentiment_predictions_total{label="negative"} 1.0' in body

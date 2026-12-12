@@ -10,7 +10,13 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Ho Chai Kwok" }]
-dependencies = ["scikit-learn>=1.5", "mlflow>=3.0", "fastapi>=0.115", "uvicorn>=0.30"]
+dependencies = [
+    "scikit-learn>=1.5",
+    "mlflow>=3.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "prometheus-client>=0.20",
+]
 
 [project.scripts]
 sentiment-train = "sentiment_pipeline.train:main"
