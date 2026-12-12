@@ -34,6 +34,6 @@ sentiment-promote
 
 # serve the champion model on http://127.0.0.1:8000 (POST /predict with {"text": "..."},
 # or POST /predict/batch with {"texts": ["...", "..."]} for up to 64 reviews in one call;
-# GET /metrics exposes Prometheus counters such as predictions served per label)
+# GET /metrics exposes Prometheus metrics: predictions per label and request latency per endpoint)
 sentiment-serve --port 8000
 ```

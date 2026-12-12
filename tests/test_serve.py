@@ -87,3 +87,17 @@ def test_metrics_counts_predictions_by_label() -> None:
 
     assert 'sentiment_predictions_total{label="positive"} 2.0' in body
     assert 'sentiment_predictions_total{label="negative"} 1.0' in body
+
+
+def test_metrics_records_request_latency_per_endpoint() -> None:
+    client = TestClient(create_app(train_baseline(TRAIN)))
+    client.post("/predict", json={"text": "loved it, great film"})
+    client.post("/predict", json={})
+    client.get("/no-such-page")
+
+    body = client.get("/metrics").text
+
+    count = "sentiment_request_duration_seconds_count"
+    assert f'{count}{{endpoint="/predict",status="200"}} 1.0' in body
+    assert f'{count}{{endpoint="/predict",status="422"}} 1.0' in body
+    assert f'{count}{{endpoint="unmatched",status="404"}} 1.0' in body

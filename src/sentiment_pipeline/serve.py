@@ -1,11 +1,13 @@
 """FastAPI app that serves sentiment predictions from a fitted model."""
 
 import argparse
+import time
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Protocol, cast
 
 import mlflow.sklearn
 import uvicorn
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -60,6 +62,18 @@ def create_app(model: SentimentModel) -> FastAPI:
     def respond(probability: float) -> PredictResponse:
         response = to_response(probability)
         metrics.record_prediction(response.label)
+        return response
+
+    @app.middleware("http")
+    async def time_requests(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        start = time.perf_counter()
+        response = await call_next(request)
+        # Label by the route template, not the raw URL, so unknown paths cannot add series.
+        route = request.scope.get("route")
+        endpoint = getattr(route, "path", "unmatched")
+        metrics.record_request(endpoint, response.status_code, time.perf_counter() - start)
         return response
 
     @app.post("/predict")
