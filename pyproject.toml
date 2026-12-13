@@ -12,6 +12,7 @@ license = { text = "MIT" }
 authors = [{ name = "Ho Chai Kwok" }]
 dependencies = [
     "numpy>=1.26",
+    "scipy>=1.11",
     "scikit-learn>=1.5",
     "mlflow>=3.0",
     "fastapi>=0.115",
@@ -50,5 +51,5 @@ mypy_path = "src"
 packages = ["sentiment_pipeline"]
 
 [[tool.mypy.overrides]]
-module = ["sklearn.*", "mlflow.*"]
+module = ["sklearn.*", "mlflow.*", "scipy.*"]
 ignore_missing_imports = true
