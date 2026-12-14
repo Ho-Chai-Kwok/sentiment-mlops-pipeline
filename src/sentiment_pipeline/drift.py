@@ -1,7 +1,11 @@
 """Drift statistics comparing live model inputs or scores with a reference sample."""
 
+import argparse
+import csv
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy import stats
@@ -97,3 +101,33 @@ class DriftReport:
 def drift_report(reference: Sequence[float], current: Sequence[float]) -> DriftReport:
     """Run both drift statistics on the same pair of samples."""
     return DriftReport(population_stability_index(reference, current), ks_test(reference, current))
+
+
+def load_scores(path: Path, column: str = "score") -> list[float]:
+    """Read one numeric column from a CSV file, e.g. logged positive probabilities."""
+    with path.open(newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if column not in (reader.fieldnames or []):
+            raise ValueError(f"{path} has no {column!r} column")
+        return [float(row[column]) for row in reader]
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Compare current model scores with a reference.")
+    parser.add_argument("reference", type=Path, help="CSV of scores from training time")
+    parser.add_argument("current", type=Path, help="CSV of recent scores from serving")
+    parser.add_argument("--column", default="score")
+    parser.add_argument(
+        "--fail-on-drift", action="store_true", help="exit with status 1 if retraining is due"
+    )
+    args = parser.parse_args(argv)
+    report = drift_report(
+        load_scores(args.reference, args.column), load_scores(args.current, args.column)
+    )
+    print(report.summary())
+    if args.fail_on_drift and report.retrain_recommended:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

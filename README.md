@@ -36,4 +36,8 @@ sentiment-promote
 # or POST /predict/batch with {"texts": ["...", "..."]} for up to 64 reviews in one call;
 # GET /metrics exposes Prometheus metrics: predictions per label and request latency per endpoint)
 sentiment-serve --port 8000
+
+# compare recent prediction scores with a reference sample (CSVs with a score column);
+# --fail-on-drift exits with status 1 when retraining is recommended
+sentiment-drift reference.csv current.csv --fail-on-drift
 ```

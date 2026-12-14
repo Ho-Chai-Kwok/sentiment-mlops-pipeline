@@ -25,6 +25,7 @@ sentiment-train = "sentiment_pipeline.train:main"
 sentiment-compare = "sentiment_pipeline.compare:main"
 sentiment-promote = "sentiment_pipeline.registry:main"
 sentiment-serve = "sentiment_pipeline.serve:main"
+sentiment-drift = "sentiment_pipeline.drift:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.2", "ruff>=0.6", "mypy>=1.10", "httpx>=0.27"]
