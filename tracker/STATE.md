@@ -5,7 +5,7 @@ Progress tracker for the portfolio projects. Moved here from Ho-Chai-Kwok/rag-kn
 current_project: sentiment-mlops-pipeline
 repo: Ho-Chai-Kwok/sentiment-mlops-pipeline
 start_date: 2026-12-04
-end_date: 2026-12-19
+end_date: 2026-12-21
 status: in progress
 
 ## User preferences (override the scheduled prompt where they differ)
@@ -60,3 +60,4 @@ status: in progress
 - 2026-12-12 afternoon (step 9, done): Request latency histogram (`sentiment_request_duration_seconds`, labelled by endpoint and status code, with buckets tuned for millisecond responses; its `_count` series doubles as the per-endpoint request counter), recorded by an HTTP middleware that labels by the route template so unknown URLs collapse into `unmatched` instead of adding series; README usage line, 1 pytest case covering 200, 422 and 404 requests. ~45 lines incl. tests, 1 commit. Next: step 10, drift statistics module (PSI and a two-sample KS test).
 - 2026-12-13 morning (step 10, part 1): Drift statistics module with the Population Stability Index (`population_stability_index` bins both samples at the reference's quantiles, opens the outer edges so out-of-range values still count, floors empty bins at 1e-6 before the log ratio; docstring gives the 0.1 / 0.25 rule-of-thumb thresholds), numpy listed as a direct dependency, 4 pytest cases (same distribution stable, shifted distribution flagged, out-of-range values counted, bad input rejected). ~60 lines incl. tests, 1 commit. Next: a two-sample Kolmogorov-Smirnov test alongside PSI.
 - 2026-12-13 afternoon (step 10, done): Two-sample Kolmogorov-Smirnov test (`ks_test` wraps `scipy.stats.ks_2samp` and returns a frozen `KSResult` with the statistic, p-value and a `drifted` flag at `KS_ALPHA` = 0.05; docstring notes it needs no binning but over-flags tiny shifts on large samples, so it is read together with PSI), scipy listed as a direct dependency with a mypy override, 4 pytest cases (same distribution not drifted, shifted distribution drifted, empty input rejected). ~55 lines incl. tests, 1 commit. Next: step 11, a `sentiment-drift` report CLI comparing a reference and a current CSV of scores.
+- 2026-12-14 morning (step 11, part 1): Drift report (`drift_report` runs PSI and the KS test on the same samples into a frozen `DriftReport`; `severity` is stable / moderate / major from the `PSI_MODERATE` = 0.1 and `PSI_MAJOR` = 0.25 thresholds, `retrain_recommended` is true for a major shift or a moderate one the KS test confirms, `summary` gives a one-line verdict), 5 pytest cases (shifted scores end to end plus a verdict table). ~65 lines incl. tests, 1 commit. end_date moved to 2026-12-21 to fit the remaining steps. Next: `sentiment-drift` CLI reading reference and current score CSVs.

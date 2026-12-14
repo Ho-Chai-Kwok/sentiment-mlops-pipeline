@@ -9,6 +9,10 @@ from scipy import stats
 # Significance level below which the KS test reports drift.
 KS_ALPHA = 0.05
 
+# PSI thresholds from the usual rule of thumb (see population_stability_index).
+PSI_MODERATE = 0.1
+PSI_MAJOR = 0.25
+
 # Floor for empty bins, so the log ratio in PSI never divides by or takes the log of zero.
 EPSILON = 1e-6
 
@@ -62,3 +66,34 @@ def ks_test(reference: Sequence[float], current: Sequence[float]) -> KSResult:
         raise ValueError("reference and current must both be non-empty")
     result = stats.ks_2samp(reference, current)
     return KSResult(statistic=float(result.statistic), p_value=float(result.pvalue))
+
+
+@dataclass(frozen=True)
+class DriftReport:
+    """PSI and KS read together, with a single retraining recommendation."""
+
+    psi: float
+    ks: KSResult
+
+    @property
+    def severity(self) -> str:
+        if self.psi >= PSI_MAJOR:
+            return "major"
+        return "moderate" if self.psi >= PSI_MODERATE else "stable"
+
+    @property
+    def retrain_recommended(self) -> bool:
+        """A major PSI shift, or a moderate one that the KS test confirms is significant."""
+        return self.severity == "major" or (self.severity == "moderate" and self.ks.drifted)
+
+    def summary(self) -> str:
+        verdict = "retrain recommended" if self.retrain_recommended else "no action needed"
+        return (
+            f"PSI {self.psi:.4f} ({self.severity}), KS statistic {self.ks.statistic:.4f} "
+            f"p={self.ks.p_value:.4g}: {verdict}"
+        )
+
+
+def drift_report(reference: Sequence[float], current: Sequence[float]) -> DriftReport:
+    """Run both drift statistics on the same pair of samples."""
+    return DriftReport(population_stability_index(reference, current), ks_test(reference, current))
