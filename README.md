@@ -20,6 +20,7 @@ is due.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+pip install -e ".[torch]"   # optional: the PyTorch model (CPU wheel: --index-url https://download.pytorch.org/whl/cpu)
 pytest
 ruff check . && ruff format --check . && mypy
 
