@@ -9,6 +9,8 @@ from collections import Counter
 import torch
 from torch import nn
 
+from sentiment_pipeline.data import Review
+
 UNK = 0
 _TOKEN = re.compile(r"[a-z0-9']+")
 
@@ -46,3 +48,37 @@ class BagOfEmbeddings(nn.Module):
     def forward(self, ids: torch.Tensor, offsets: torch.Tensor) -> torch.Tensor:
         logits: torch.Tensor = self.classifier(self.embedding(ids, offsets))
         return logits
+
+
+def train_neural(
+    reviews: list[Review],
+    epochs: int = 10,
+    batch_size: int = 32,
+    lr: float = 0.01,
+    embed_dim: int = 64,
+    seed: int = 42,
+) -> tuple[BagOfEmbeddings, dict[str, int]]:
+    """Fit a BagOfEmbeddings with Adam and cross-entropy; returns the model and its vocabulary.
+
+    Seeding torch fixes both the initial weights and the shuffled batch order, so runs repeat.
+    """
+    if len({review.label for review in reviews}) < 2:
+        raise ValueError("training data must contain both labels")
+    torch.manual_seed(seed)
+    texts = [review.text for review in reviews]
+    labels = torch.tensor([review.label for review in reviews], dtype=torch.long)
+    vocab = build_vocab(texts)
+    model = BagOfEmbeddings(vocab_size=len(vocab) + 1, embed_dim=embed_dim)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    loss_fn = nn.CrossEntropyLoss()
+
+    model.train()
+    for _ in range(epochs):
+        for batch in torch.split(torch.randperm(len(texts)), batch_size):
+            ids, offsets = encode_batch([texts[i] for i in batch.tolist()], vocab)
+            optimizer.zero_grad()
+            loss = loss_fn(model(ids, offsets), labels[batch])
+            loss.backward()
+            optimizer.step()
+    model.eval()
+    return model, vocab
