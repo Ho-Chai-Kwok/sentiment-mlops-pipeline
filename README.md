@@ -26,6 +26,7 @@ ruff check . && ruff format --check . && mypy
 
 # train the baseline on a CSV with text,label columns and log the run to MLflow
 sentiment-train data/reviews.csv --c 1.0 --seed 42
+sentiment-train data/reviews.csv --model neural --epochs 10   # needs the torch extra
 
 # list logged runs, best validation F1 first
 sentiment-compare --top 5

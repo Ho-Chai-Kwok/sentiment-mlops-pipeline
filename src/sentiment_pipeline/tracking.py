@@ -17,7 +17,7 @@ def resolve_tracking_uri(tracking_uri: str | None = None) -> str:
 
 
 def log_training_run(
-    model: Pipeline,
+    model: object,
     params: dict[str, object],
     scores: dict[str, Metrics],
     experiment: str = "sentiment-baseline",
@@ -28,6 +28,8 @@ def log_training_run(
     `scores` maps a partition name to its metrics, e.g. {"val": ...}; each metric is
     logged as "<partition>_<name>" (val_f1, test_accuracy). The tracking URI falls back
     to $MLFLOW_TRACKING_URI, then a local SQLite file, so no server is needed.
+    A scikit-learn Pipeline is saved with skops; any other model (the neural classifier)
+    with cloudpickle, which skops cannot handle. Only load models from a trusted store.
     Returns the run id.
     """
     mlflow.set_tracking_uri(resolve_tracking_uri(tracking_uri))
@@ -38,5 +40,6 @@ def log_training_run(
             mlflow.log_metrics(
                 {f"{partition}_{name}": value for name, value in metrics.as_dict().items()}
             )
-        mlflow.sklearn.log_model(model, name="model")
+        fmt = "skops" if isinstance(model, Pipeline) else "cloudpickle"
+        mlflow.sklearn.log_model(model, name="model", serialization_format=fmt)
         return str(run.info.run_id)
