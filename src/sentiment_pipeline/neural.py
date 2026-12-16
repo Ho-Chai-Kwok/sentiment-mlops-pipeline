@@ -6,6 +6,8 @@ Unlike TF-IDF the embeddings are learned, yet the model still trains on a CPU in
 import re
 from collections import Counter
 
+import numpy as np
+import numpy.typing as npt
 import torch
 from torch import nn
 
@@ -82,3 +84,26 @@ def train_neural(
             optimizer.step()
     model.eval()
     return model, vocab
+
+
+class NeuralClassifier:
+    """Wrap a trained model and its vocabulary in the scikit-learn style `predict` interface.
+
+    Exposing `predict` and `predict_proba` lets the existing evaluation and serving code use
+    the neural model without knowing about tensors.
+    """
+
+    def __init__(self, model: BagOfEmbeddings, vocab: dict[str, int]) -> None:
+        self.model = model
+        self.vocab = vocab
+
+    def predict_proba(self, texts: list[str]) -> npt.NDArray[np.float64]:
+        """Return an (n_texts, 2) array of [negative, positive] probabilities."""
+        self.model.eval()
+        with torch.no_grad():
+            logits = self.model(*encode_batch(list(texts), self.vocab))
+        return torch.softmax(logits, dim=1).double().numpy()
+
+    def predict(self, texts: list[str]) -> npt.NDArray[np.int64]:
+        """Return the more likely label (0 or 1) for each text."""
+        return self.predict_proba(texts).argmax(axis=1)

@@ -3,9 +3,11 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from sentiment_pipeline.data import Review  # noqa: E402
+from sentiment_pipeline.metrics import evaluate  # noqa: E402
 from sentiment_pipeline.neural import (  # noqa: E402
     UNK,
     BagOfEmbeddings,
+    NeuralClassifier,
     build_vocab,
     encode_batch,
     tokenize,
@@ -57,3 +59,16 @@ def test_train_neural_is_reproducible_with_a_seed() -> None:
 def test_train_neural_rejects_single_label_data() -> None:
     with pytest.raises(ValueError, match="both labels"):
         train_neural([Review("fine", 1), Review("good", 1)])
+
+
+def test_neural_classifier_returns_probabilities_that_sum_to_one() -> None:
+    classifier = NeuralClassifier(*train_neural(TRAIN, epochs=20, embed_dim=16))
+    proba = classifier.predict_proba(["loved it, wonderful", "awful and boring"])
+    assert proba.shape == (2, 2)
+    assert proba.sum(axis=1) == pytest.approx([1.0, 1.0])
+    assert classifier.predict(["loved it, wonderful", "awful and boring"]).tolist() == [1, 0]
+
+
+def test_neural_classifier_works_with_evaluate() -> None:
+    classifier = NeuralClassifier(*train_neural(TRAIN, epochs=20, embed_dim=16))
+    assert evaluate(classifier, TRAIN).accuracy == 1.0
