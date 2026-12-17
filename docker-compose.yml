@@ -1,0 +1,40 @@
+# Local stack: an MLflow tracking server with a model registry, and the prediction API that
+# serves the registry's champion model. Train and promote from the host with
+#   MLFLOW_TRACKING_URI=http://localhost:5000 sentiment-train data/reviews.csv
+#   MLFLOW_TRACKING_URI=http://localhost:5000 sentiment-promote
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.2
+    command: >
+      mlflow server
+      --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts mlflow:5000,localhost:*,127.0.0.1:*
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      args:
+        WITH_TORCH: ${WITH_TORCH:-false}
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    # The API exits if no champion is registered yet; it retries until one is promoted.
+    restart: on-failure
+
+volumes:
+  mlflow-data:

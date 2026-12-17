@@ -44,6 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate docker-compose.yml
+        run: docker compose config --quiet
+
       - name: Build the API image
         run: docker build -t sentiment-api .
 

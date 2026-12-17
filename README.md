@@ -43,6 +43,11 @@ sentiment-serve --port 8000
 docker build -t sentiment-api .
 docker run -p 8000:8000 -e MLFLOW_TRACKING_URI=http://host.docker.internal:5000 sentiment-api
 
+# or run the whole stack: MLflow server and UI on :5000, the API on :8000
+docker compose up -d
+MLFLOW_TRACKING_URI=http://localhost:5000 sentiment-train data/reviews.csv
+MLFLOW_TRACKING_URI=http://localhost:5000 sentiment-promote   # the API starts once a champion exists
+
 # compare recent prediction scores with a reference sample (CSVs with a score column);
 # --fail-on-drift exits with status 1 when retraining is recommended
 sentiment-drift reference.csv current.csv --fail-on-drift
