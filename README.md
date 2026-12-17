@@ -39,6 +39,10 @@ sentiment-promote
 # GET /metrics exposes Prometheus metrics: predictions per label and request latency per endpoint)
 sentiment-serve --port 8000
 
+# or build and run the API image (add --build-arg WITH_TORCH=true for a neural champion)
+docker build -t sentiment-api .
+docker run -p 8000:8000 -e MLFLOW_TRACKING_URI=http://host.docker.internal:5000 sentiment-api
+
 # compare recent prediction scores with a reference sample (CSVs with a score column);
 # --fail-on-drift exits with status 1 when retraining is recommended
 sentiment-drift reference.csv current.csv --fail-on-drift
