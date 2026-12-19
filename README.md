@@ -35,6 +35,37 @@ that the model should be retrained? This project builds the plumbing that answer
 Python 3.12, scikit-learn, PyTorch, MLflow (tracking + registry), FastAPI, pydantic,
 Prometheus client, NumPy / SciPy, pytest, Ruff, mypy, Docker Compose, GitHub Actions.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    csv[(Reviews CSV)] --> train["sentiment-train<br/>seeded split, fit, evaluate"]
+    train -->|params, metrics, model| mlflow[(MLflow tracking<br/>and registry)]
+    mlflow --> compare[sentiment-compare]
+    mlflow --> promote["sentiment-promote<br/>beats champion on val F1?"]
+    promote -->|move champion alias| mlflow
+    mlflow -->|load champion at startup| api["FastAPI<br/>/predict, /predict/batch"]
+    client([Client]) --> api
+    api -->|/metrics| prom[(Prometheus)]
+    api -.->|prediction scores| drift["sentiment-drift<br/>PSI + KS test"]
+    drift -.->|retrain recommended| train
+```
+
+Training writes every run to MLflow; the promotion rule is the only thing that changes which
+model the API serves. The dotted path is the monitoring loop: recent scores are compared with a
+reference sample, and a major shift is the signal to retrain.
+
+## Quickstart
+
+```bash
+docker compose up -d                                   # MLflow on :5000, API on :8000
+pip install -e .
+export MLFLOW_TRACKING_URI=http://localhost:5000
+sentiment-train data/sample_reviews.csv && sentiment-promote
+curl -s localhost:8000/predict -H 'content-type: application/json' \
+  -d '{"text": "Great value, works perfectly"}'
+```
+
 ## Development
 
 ```bash
