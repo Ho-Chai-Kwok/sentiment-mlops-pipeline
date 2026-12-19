@@ -6,14 +6,34 @@ An end-to-end MLOps pipeline around a review-sentiment classifier: versioned dat
 experiments, a model registry, a served model and drift monitoring that flags when retraining
 is due.
 
-## Planned pipeline
+## Problem
 
-- Reproducible training: seeded train/val/test split, TF-IDF + logistic regression baseline,
-  then a small PyTorch model.
-- MLflow experiment tracking and a model registry with a promotion rule (a new model must beat
-  the current one on validation F1).
-- FastAPI serving with input validation, batch predictions and Prometheus metrics.
-- Drift monitoring (PSI / KS tests) with a report CLI.
+Training a sentiment model in a notebook is the easy part. Keeping one useful in production
+means answering harder questions: which run produced the model that is live, is a new model
+actually better, is the API rejecting bad input, and has the incoming data moved far enough
+that the model should be retrained? This project builds the plumbing that answers them.
+
+## Features
+
+- **Reproducible training**: CSV loader, seeded and stratified train/val/test split, and two
+  models behind one interface: a TF-IDF + logistic regression baseline and a small PyTorch
+  bag-of-embeddings classifier.
+- **Experiment tracking**: every run logs its params, val/test metrics (accuracy, precision,
+  recall, F1) and the fitted model to MLflow; `sentiment-compare` ranks runs by val F1.
+- **Model registry with a promotion rule**: `sentiment-promote` moves the `champion` alias only
+  when the candidate beats the current champion on val F1.
+- **Serving**: FastAPI `/predict` and `/predict/batch` with strict pydantic validation (blank
+  and oversized input rejected), loading the champion from the registry at startup.
+- **Monitoring**: Prometheus counters for predicted labels and a latency histogram per endpoint.
+- **Drift detection**: Population Stability Index plus a two-sample Kolmogorov-Smirnov test,
+  combined into a retrain verdict; `sentiment-drift --fail-on-drift` works as a CI gate.
+- **Automation**: CI (Ruff, strict mypy, pytest, Docker build), Docker Compose with an MLflow
+  server, and a weekly workflow that dry-runs retraining, promotion and the drift gate.
+
+## Tech stack
+
+Python 3.12, scikit-learn, PyTorch, MLflow (tracking + registry), FastAPI, pydantic,
+Prometheus client, NumPy / SciPy, pytest, Ruff, mypy, Docker Compose, GitHub Actions.
 
 ## Development
 
