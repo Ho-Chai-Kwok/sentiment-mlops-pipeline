@@ -1,0 +1,39 @@
+# How it works
+
+A walkthrough of the main design decisions, in the order a model moves through the pipeline: data and training, then tracking and promotion, then serving, monitoring and drift.
+
+## 1. Data: from a CSV to three fixed partitions
+
+Entry points: `load_reviews` in `src/sentiment_pipeline/data.py` and `split_reviews` in `split.py`.
+
+1. **Load.** The CSV needs `text` and `label` columns. Labels may be `0`/`1` or `negative`/`positive`, because public review datasets use both. Rows with empty text are skipped, while an unknown label raises an error naming the line: a silently dropped label would quietly change the class balance, which is worse than failing.
+2. **Represent.** Each row becomes a frozen `Review` dataclass. Frozen means a review cannot be edited after loading, so no step can change the data another step sees.
+3. **Split.** Reviews are divided into train (80%), validation (10%) and test (10%). Two rules matter:
+   - **Stratified.** Each label is shuffled and cut separately, so all three partitions keep roughly the same positive/negative ratio. With a small or imbalanced dataset a plain shuffle can leave the test set lopsided.
+   - **Seeded.** Shuffling uses `random.Random(seed)`, a private generator, so the same file and seed always give the same split, and nothing else in the program can disturb it.
+
+**Why three partitions.** Train fits the weights. Validation chooses between models: it is the number the promotion rule compares (section 4). Test is scored once per run and never used for a decision, so it stays an honest estimate of performance on unseen reviews.
+
+## 2. Training: a baseline and a neural model
+
+Entry point: `run_training` in `train.py` (the `sentiment-train` command).
+
+**Baseline** (`baseline.py`). A scikit-learn `Pipeline` of TF-IDF features into logistic regression:
+
+- TF-IDF on word 1-2 grams, so phrases such as "not good" become features of their own rather than "not" and "good" separately.
+- `sublinear_tf=True` uses `1 + log(count)`, so a word repeated ten times does not count ten times as much.
+- `C` (`--c`) is the inverse regularisation strength; smaller values give a simpler model that overfits less.
+
+Keeping the vectoriser and classifier in one `Pipeline` means the saved model takes raw text, so serving cannot apply different preprocessing from training. A strong linear baseline comes first because it trains in seconds and gives a bar any heavier model has to beat.
+
+**Neural model** (`neural.py`, `--model neural`). A fastText-style bag of embeddings in PyTorch:
+
+- `tokenize` lower-cases and splits into words; `build_vocab` gives the most frequent words ids, keeping 0 for unknown words.
+- `BagOfEmbeddings` averages the 64-dimensional word embeddings of a text with `nn.EmbeddingBag` and maps the average to two logits with a linear layer. `EmbeddingBag` takes all texts of a batch as one flat id list plus offsets, so no padding is needed.
+- `train_neural` runs mini-batch Adam with cross-entropy loss. `torch.manual_seed(seed)` fixes the initial weights and the batch order, so the same seed gives identical weights.
+
+A text CNN or DistilBERT would be more accurate on long reviews, but this model trains on a CPU in seconds, which keeps CI and the scheduled workflow fast.
+
+**One interface for both.** `NeuralClassifier` wraps the trained model and its vocabulary in the scikit-learn style `predict` and `predict_proba` methods. Because of that, `evaluate`, MLflow logging and the API work with either model without any `if neural` branches.
+
+**Evaluation** (`metrics.py`). `evaluate` scores a model on one partition: accuracy plus precision, recall and F1 for the positive class. F1 is the headline number because it stays meaningful when the classes are imbalanced, where accuracy can look good for a model that mostly predicts one label.
