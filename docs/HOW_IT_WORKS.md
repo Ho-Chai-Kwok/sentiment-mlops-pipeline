@@ -61,3 +61,35 @@ The registry holds versions of one registered model, `sentiment-classifier`. An 
 **Why validation F1.** Promotion is a decision, so it uses the validation set; the test score stays untouched for an honest report (section 1). Comparing against the champion's own logged score, rather than a fixed threshold, means the bar rises each time a better model is promoted.
 
 **Rollback.** Older versions stay in the registry. Pointing `champion` back at an earlier version restores it without retraining.
+
+## 5. Serving: a typed API around the champion
+
+Entry points: `create_app` and `load_champion` in `serve.py` (the `sentiment-serve` command).
+
+**Loading.** `load_champion` loads `models:/sentiment-classifier@champion` once at startup. `create_app` takes the model as an argument instead of loading it itself, so tests pass in a tiny fitted model and never need a registry. The `SentimentModel` protocol only asks for `predict_proba`, which both the baseline `Pipeline` and `NeuralClassifier` have.
+
+**Validation.** Requests are pydantic models. The shared `ReviewText` type strips surrounding whitespace, rejects blank text and caps a review at 5000 characters; `/predict/batch` takes 1 to 64 texts. Bad input gets a 422 before the model runs, and the limits stop one request from tying up the server.
+
+**Batching.** `/predict/batch` scores all texts in one `predict_proba` call, which is much cheaper than one call per text, and returns results in input order. Both endpoints use `to_response`, so the 0.5 threshold and the rounding live in one place.
+
+## 6. Monitoring: Prometheus metrics
+
+Entry point: `ServingMetrics` in `monitoring.py`, served at `GET /metrics`.
+
+- `sentiment_predictions_total{label}` counts predictions per label. A sudden change in the positive/negative ratio is often the first visible sign that live data has changed.
+- `sentiment_request_duration_seconds{endpoint,status}` is a latency histogram with buckets from 5 ms to 2.5 s, since a TF-IDF model answers in milliseconds. Its `_count` series doubles as the request counter, so no separate counter is needed.
+
+An HTTP middleware times every request and labels it by the route template (`/predict`), not the raw URL. Otherwise every unknown path would create a new time series and could grow memory without limit; those requests are labelled `unmatched`. Each app gets its own `CollectorRegistry`, so tests start from zero.
+
+## 7. Drift: knowing when to retrain
+
+Entry points: `drift_report` in `drift.py` (the `sentiment-drift` command) and the scheduled workflow.
+
+Drift is checked on the model's positive-class scores: a reference sample from training time against recent scores from serving. Scores are one number per review, so they are easy to log and compare.
+
+- **PSI** (population stability index) cuts the reference into 10 bins at its quantiles, compares the share of each sample in each bin and sums `(cur - ref) * log(cur / ref)`. The outer bins are open so new extreme values still count, and empty bins are floored at a tiny value so the log never fails. Rule of thumb: below 0.1 stable, 0.1 to 0.25 moderate, above 0.25 major.
+- **KS test** measures the largest gap between the two cumulative distributions and gives a p-value. It needs no bins, but with large samples even tiny, harmless shifts become significant.
+
+**The decision.** Retraining is recommended for a major PSI, or a moderate PSI that the KS test confirms (p < 0.05). Reading the two together avoids both PSI's binning noise and KS's oversensitivity. `--fail-on-drift` turns the verdict into an exit code, so a scheduled job can fail and alert.
+
+**Automation.** `retrain.yml` runs every Monday and on demand: it trains both models on the bundled sample, compares and promotes them against a throwaway tracking store, and checks that the drift gate passes on stable scores and fails on shifted ones. That keeps the whole loop, from training to the retraining signal, tested without any secrets.

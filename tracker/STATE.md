@@ -5,8 +5,8 @@ Progress tracker for the portfolio projects. Moved here from Ho-Chai-Kwok/rag-kn
 current_project: sentiment-mlops-pipeline
 repo: Ho-Chai-Kwok/sentiment-mlops-pipeline
 start_date: 2026-12-04
-end_date: 2026-12-21
-status: in progress
+end_date: 2026-12-20
+status: done
 
 ## User preferences (override the scheduled prompt where they differ)
 - Tiny pushes: exactly 1 small commit per run, about 30-60 minutes of human work: roughly 20-60 changed lines incl. tests, never more than ~80 (lockfiles/generated files excluded). One focused change: a function, a test, a small fix or a docs tweak.
@@ -74,6 +74,7 @@ status: in progress
 - 2026-12-19 afternoon (step 16): README Architecture section with a Mermaid flowchart (CSV to `sentiment-train`, runs into MLflow, `sentiment-compare` and the `sentiment-promote` rule moving the champion alias, the API loading the champion and exposing `/metrics`, and a dotted monitoring loop through `sentiment-drift` back to retraining) plus a short explanation, and a Quickstart (compose up, train and promote on the bundled sample, one curl to `/predict`). Rendered the diagram and ran the quickstart train, promote and predict steps locally. ~40 lines, 1 commit. Three options for the next project written under Upcoming options and emailed. Next: step 17, docs/HOW_IT_WORKS.md (data and training, then tracking and promotion, then serving, monitoring and drift), then status: done.
 - 2026-12-20 morning (step 17, part 1): docs/HOW_IT_WORKS.md started with the data and training sections: CSV loading and why unknown labels fail loudly, the frozen `Review` record, the stratified and seeded 80/10/10 split and what each partition is for, the TF-IDF + logistic regression baseline (1-2 grams, sublinear tf, `C`, one `Pipeline` so serving reuses the preprocessing), the bag-of-embeddings PyTorch model and its seeded training loop, the shared `predict_proba` interface, and why F1 is the headline metric. ~40 lines, 1 commit. Next: tracking and promotion (MLflow runs, `sentiment-compare`, the champion alias rule), then serving, monitoring and drift, then status: done.
 - 2026-12-20 afternoon (step 17, part 2): docs/HOW_IT_WORKS.md tracking and promotion sections: what one MLflow run holds (params, per-partition metrics, the model) and why, the tracking URI fallback that lets tests, laptops and Compose share the code, skops versus cloudpickle and the trusted-store caveat, how `rank_runs` ranks finished runs of both model types, the `champion` alias and the strictly-better-on-val-F1 promotion rule (ties keep the champion), and rollback by moving the alias. ~25 lines, 1 commit. Next: serving, monitoring and drift sections, then status: done.
+- 2026-12-20 evening (step 17, done): docs/HOW_IT_WORKS.md serving, monitoring and drift sections: loading the champion once and injecting the model so tests need no registry, the `SentimentModel` protocol, pydantic validation limits and why they exist, one `predict_proba` call per batch, the two Prometheus metrics and why the middleware labels by route template, PSI and the KS test, the combined retraining rule, and what the weekly workflow checks. ~50 lines, 1 commit. Project complete, status: done. Next: first run of tool-using-research-agent (choice 1 in tracker/NEXT.md).
 
 ## Upcoming options
 (For the project after sentiment-mlops-pipeline. Choose by putting 1, 2 or 3 on the choice line in tracker/NEXT.md; option 1 is used if nothing is chosen.)
