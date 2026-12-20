@@ -37,3 +37,27 @@ A text CNN or DistilBERT would be more accurate on long reviews, but this model 
 **One interface for both.** `NeuralClassifier` wraps the trained model and its vocabulary in the scikit-learn style `predict` and `predict_proba` methods. Because of that, `evaluate`, MLflow logging and the API work with either model without any `if neural` branches.
 
 **Evaluation** (`metrics.py`). `evaluate` scores a model on one partition: accuracy plus precision, recall and F1 for the positive class. F1 is the headline number because it stays meaningful when the classes are imbalanced, where accuracy can look good for a model that mostly predicts one label.
+
+## 3. Tracking: every training run is recorded
+
+Entry points: `log_training_run` in `tracking.py` and `rank_runs` in `compare.py` (the `sentiment-compare` command).
+
+**What a run holds.** Each `sentiment-train` call becomes one MLflow run with three things: the params (data file, `model` type, `seed`, `c` and `max_features` for the baseline or `epochs` for the neural model, and `n_train`), the metrics for each partition as flat keys such as `val_f1` and `test_accuracy`, and the fitted model itself. With the params and the seed stored next to the scores, any result can be traced back to how it was produced and trained again.
+
+**Where runs are stored.** `resolve_tracking_uri` takes an explicit URI first, then `$MLFLOW_TRACKING_URI`, then a local `sqlite:///mlflow.db`. The same code therefore works in a unit test (a temporary SQLite file), on a laptop (no server needed) and in Docker Compose (the MLflow server).
+
+**How the model is saved.** The baseline `Pipeline` is saved with skops, a safer format than pickle. skops rejects custom classes, so the `NeuralClassifier` is saved with cloudpickle. Pickle can run code when loaded, so models are only loaded from our own tracking store.
+
+**Comparing runs.** `rank_runs` asks MLflow for the experiment's finished runs, skips any without the chosen metric, and sorts them best-first by `val_f1`. Both model types log to the same experiment with a `model` param, so the baseline and the neural model are ranked in one table. Failed or still-running runs are left out so a half-finished run can never be picked.
+
+## 4. Promotion: the champion alias
+
+Entry points: `promote_if_better` and `promote_best` in `registry.py` (the `sentiment-promote` command).
+
+The registry holds versions of one registered model, `sentiment-classifier`. An alias, `champion`, points at the version that should be served. The API loads `models:/sentiment-classifier@champion`, so changing which model is live means moving the alias, not redeploying code.
+
+**The rule.** The best-ranked run is promoted only if there is no champion yet, or its `val_f1` is strictly higher than the champion run's `val_f1`. A tie keeps the current champion, so retraining on unchanged data does not swap models for no gain.
+
+**Why validation F1.** Promotion is a decision, so it uses the validation set; the test score stays untouched for an honest report (section 1). Comparing against the champion's own logged score, rather than a fixed threshold, means the bar rises each time a better model is promoted.
+
+**Rollback.** Older versions stay in the registry. Pointing `champion` back at an earlier version restores it without retraining.
